@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { searchProjects, writeAvailability } from '../lib/availability';
 import { APP_NAME } from '../appInfo';
 import Message from '../ui/Message';
-import { LIST_LOADING, confirmedEnabled, createProjectList, saveError } from './adminRows';
+import { LIST_LOADING, clearConfirmedErrors, confirmedEnabled, createProjectList, rowError, saveError } from './adminRows';
 
 const PAGE_SIZE = 50;
 const SEARCH_DELAY_MS = 300;
@@ -27,6 +27,11 @@ export default function AdminPage() {
   useEffect(() => {
     projects.search(term);
   }, [projects, term]);
+
+  // A listing that confirms what a failed save asked for clears that error for good
+  useEffect(() => {
+    setRows((r) => clearConfirmedErrors(r, list.projects, saved));
+  }, [list.projects, saved]);
 
   const retryList = () => projects.search(term, { retry: true });
 
@@ -103,6 +108,7 @@ export default function AdminPage() {
             {list.projects.map((p) => {
               const on = confirmedEnabled(p, saved);
               const row = rows[p.id];
+              const error = rowError(row, on);
               const statusId = `project-status-${p.id}`;
               return (
                 <tr key={p.id}>
@@ -120,10 +126,9 @@ export default function AdminPage() {
                       <span aria-live="polite" className="muted">
                         {row?.saving ? (row.target ? 'Turning on…' : 'Turning off…') : row?.done && row.target === on ? (row.target ? 'Turned on' : 'Turned off') : ''}
                       </span>
-                      {/* A later listing that already shows the wanted state makes the error stale */}
-                      {row?.error && row.target !== on && (
+                      {error && (
                         <span className="text-danger" role="alert">
-                          {row.error} <button type="button" className="link" onClick={() => retrySave(p, row.target)}>Try again</button>
+                          {error} <button type="button" className="link" onClick={() => retrySave(p, row.target)}>Try again</button>
                         </span>
                       )}
                     </div>

@@ -69,6 +69,30 @@ export function appendPage(projects, page) {
   return [...projects, ...page.filter((p) => !seen.has(p.id))];
 }
 
+/**
+ * The save error to show in a row, or ''. A listing that already shows the state the save asked for (the write
+ * went through after all, or another admin made it) makes the error stale; `clearConfirmedErrors` then drops it.
+ */
+export function rowError(row, on) {
+  return row?.error && row.target !== on ? row.error : '';
+}
+
+/**
+ * Drops the save errors that the listed projects have confirmed for good, so a later change by someone else
+ * (on, then off again) does not bring an old error back. Returns `rows` itself when nothing changes.
+ */
+export function clearConfirmedErrors(rows, projects, saved) {
+  let next = rows;
+  for (const p of projects) {
+    const row = rows[p.id];
+    if (row?.error && row.target === confirmedEnabled(p, saved)) {
+      if (next === rows) next = { ...rows };
+      next[p.id] = { ...row, error: '' };
+    }
+  }
+  return next;
+}
+
 /** Text for a failed availability write. */
 export function saveError(e) {
   // A missing manage:jira-project scope also answers 401: the installation was not upgraded

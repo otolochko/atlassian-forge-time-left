@@ -148,6 +148,26 @@ describe('AdminPage', () => {
     vi.useRealTimers();
   });
 
+  it('does not bring a cleared save error back when another admin turns the project off again', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    writeAvailability.mockRejectedValueOnce(Object.assign(new Error('Timeout'), { status: 504 }));
+    searchProjects
+      .mockResolvedValueOnce(page([OPS]))
+      .mockResolvedValueOnce(page([{ ...OPS, enabled: true }]))
+      .mockResolvedValueOnce(page([OPS]));
+    await act(async () => root.render(<AdminPage />));
+    await act(async () => switchOf(OPS.id).click());
+    expect(container.textContent).toContain("Couldn't save. Try again.");
+
+    await type('op'); // Jira lists it as on: the error is confirmed away
+    expect(container.textContent).not.toContain("Couldn't save");
+    await type('ops'); // another admin turned it off again
+    expect(switchOf(OPS.id).checked).toBe(false);
+    expect(container.textContent).not.toContain("Couldn't save");
+    expect(button('Try again')).toBeUndefined();
+    vi.useRealTimers();
+  });
+
   // The app must never make external requests (no egress): this guards against a dependency that phones home
   it('makes no network requests of its own while rendering', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network'));
