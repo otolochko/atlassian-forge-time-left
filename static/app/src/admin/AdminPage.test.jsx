@@ -148,7 +148,7 @@ describe('AdminPage', () => {
     vi.useRealTimers();
   });
 
-  // The Atlaskit bundle contains a Statsig client; the app must never make external requests
+  // The app must never make external requests (no egress): this guards against a dependency that phones home
   it('makes no network requests of its own while rendering', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network'));
     const xhrSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');

@@ -81,11 +81,11 @@ npm run deploy                                  # build, then forge deploy (the 
 
 - `@forge/bridge` throws on import outside Jira. Tests that import `jira.js`, `config.js` or `availability.js` must `vi.mock('@forge/bridge', ...)` and inject a `transport` argument (see `config.test.js`).
 - Jira timestamps look like `+0200` (no colon); always parse with `parseJiraDate`.
-- The panel and settings use Atlaskit components (lozenge, button, select, checkbox, textfield, section-message) plus plain CSS with design tokens (`App.css`). The admin page is plain HTML with token-only CSS, plus `SectionMessage` for errors; do not add Atlaskit components to it. Atlaskit injects `<style>` tags, hence `permissions.content.styles: ['unsafe-inline']` in the manifest. Its bundle also contains a Statsig feature-gate client (via `@atlaskit/platform-feature-flags`); the app never initializes it, and `ProjectSettings.test.jsx` guards that rendering makes no network requests. Keep it that way (no external egress). jsdom tests need the `matchMedia` stub in `src/test-setup.js`.
+- No UI component library: plain HTML elements and one stylesheet (`App.css`) with design tokens. `ui/Message.jsx` (copied from the template) is the one message component; the state lozenge is a `span.lozenge` colored by the card tone. Settings use native `select`, which offers type-ahead by first letters but no search. The manifest has no `permissions.content.styles` (`unsafe-inline`) exception and `manifest.test.js` keeps it that way. The component tests guard that rendering makes no network requests (no external egress).
 - Scopes are `read:jira-work` and `manage:jira-project`. Saving either project property (`PUT /project/{id}/properties/{key}`) needs `manage:jira-project`; without it Jira answers 401. Adding a scope needs `forge deploy` and then `forge install --upgrade`.
 - Consent for non-owner users only works in the `production` Forge environment.
 
 ## App-specific rules
 
 - No backend, by decision (see Architecture): the frontend-only default of the shared standards applies unchanged.
-- `config.maxBundleKb` is 1100 in `package.json` because the Atlaskit components bundle about 1.1 MB of JS (the main chunk alone is about 840 kB). It should come down, not go up.
+- The bundle check uses the shared default limit of 500 KB (no `config.maxBundleKb`); the bundle is about 330 KB. Do not add a UI library or raise the limit.

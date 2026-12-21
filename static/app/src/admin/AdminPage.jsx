@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import SectionMessage from '@atlaskit/section-message';
 import { searchProjects, writeAvailability } from '../lib/availability';
 import { APP_NAME } from '../appInfo';
+import Message from '../ui/Message';
 import { LIST_LOADING, confirmedEnabled, createProjectList, saveError } from './adminRows';
 
 const PAGE_SIZE = 50;
@@ -83,12 +83,10 @@ export default function AdminPage() {
         )}
       </div>
       {!searching && list.status === 'error' && (
-        <div role="alert" className="admin-error">
-          <SectionMessage appearance="error" title="Couldn't load projects">
-            <p>Try again. If it keeps failing, reload the page.</p>
-            <p><button type="button" onClick={retryList}>Try again</button></p>
-          </SectionMessage>
-        </div>
+        <Message appearance="danger" role="alert" title="Couldn't load projects">
+          <p>Try again. If it keeps failing, reload the page.</p>
+          <p><button type="button" onClick={retryList}>Try again</button></p>
+        </Message>
       )}
 
       {count > 0 && list.status !== 'error' && (

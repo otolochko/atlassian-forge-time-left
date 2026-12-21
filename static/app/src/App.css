@@ -42,7 +42,24 @@ body {
   letter-spacing: -0.02em;
   color: var(--c-text);
 }
-.countdown .badge { margin-left: auto; }
+.countdown .badge { margin-left: auto; min-width: 0; }
+/* State lozenge, colored by the card tone */
+.lozenge {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--tone-text);
+  background: var(--tone-bg);
+}
 .countdown .hint { font-size: 12px; color: var(--c-subtle); }
 .countdown .bar {
   height: 6px;
@@ -70,6 +87,62 @@ body {
   white-space: nowrap;
 }
 
+/* Controls, buttons and messages: plain HTML with token-only colors (DESIGN.md 5.1, 5.7, 5.8, 7.2) */
+select, input[type='number'], input[type='search'] {
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 var(--ds-space-100, 8px);
+  font: inherit;
+  color: var(--ds-text);
+  background: var(--ds-background-input);
+  border: 1px solid var(--ds-border-input);
+  border-radius: 4px;
+}
+select { width: 100%; }
+input[type='checkbox'] { accent-color: var(--ds-background-brand-bold); width: 16px; height: 16px; margin: 0; }
+button {
+  font: inherit;
+  font-weight: 500;
+  height: 32px;
+  padding: 0 var(--ds-space-150, 12px);
+  color: var(--ds-text);
+  background: var(--ds-background-neutral);
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:hover { background: var(--ds-background-neutral-hovered); }
+button.primary { color: var(--ds-text-inverse); background: var(--ds-background-brand-bold); }
+button.primary:hover { background: var(--ds-background-brand-bold-hovered); }
+button.link { height: auto; padding: 0; font-weight: 400; color: var(--ds-link); background: none; }
+button.link:hover { background: none; text-decoration: underline; }
+/* A busy control stays focusable (aria-disabled) and keeps its position, dimmed */
+button[aria-disabled='true'] { opacity: 0.6; cursor: progress; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--ds-border-focused); outline-offset: 2px; }
+
+.message {
+  display: flex;
+  gap: var(--ds-space-150, 12px);
+  overflow-wrap: anywhere;
+  margin: var(--ds-space-200, 16px) 0;
+  padding: var(--ds-space-150, 12px) var(--ds-space-200, 16px);
+  border-radius: 4px;
+}
+.message-body { flex: 1; min-width: 0; }
+.message p { margin: var(--ds-space-050, 4px) 0 0; }
+.message-info { background: var(--ds-background-information); }
+.message-success { background: var(--ds-background-success); }
+.message-warning { background: var(--ds-background-warning); }
+.message-danger { background: var(--ds-background-danger); }
+.message .icon { flex: none; margin-block-start: 2px; }
+.icon-info { color: var(--ds-icon-information); }
+.icon-success { color: var(--ds-icon-success); }
+.icon-warning { color: var(--ds-icon-warning); }
+.icon-danger { color: var(--ds-icon-danger); }
+.panel .message { margin: 0; }
+
 /* Settings page */
 .settings { max-width: 560px; padding: 8px; }
 .settings h2 { margin: 0 0 16px; }
@@ -79,13 +152,14 @@ body {
 .settings fieldset { border: 1px solid var(--c-border); border-radius: 3px; margin: 0 0 16px; padding: 8px 12px; }
 .settings legend { font-weight: 600; padding: 0 4px; }
 .settings .threshold { display: grid; grid-template-columns: 1fr 120px; gap: 8px; }
+.settings .threshold input { width: 100%; }
 .statuses { max-height: 200px; overflow: auto; }
-.settings .message { margin-top: 12px; }
+.check { display: flex; gap: 8px; align-items: center; padding: 4px 0; cursor: pointer; }
 .summary { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
 .summary dt { color: var(--c-subtle); }
 .summary dd { margin: 0; }
 
-/* Admin page: plain HTML and token-only colors (DESIGN.md 5.1); no Atlaskit components beyond SectionMessage */
+/* Admin page */
 .admin { max-width: 720px; padding: var(--ds-space-200, 16px) var(--ds-space-300, 24px); }
 .admin h1 { margin: 0; font-size: 24px; line-height: 28px; font-weight: 653; letter-spacing: -0.01em; }
 .admin .intro { max-width: 60ch; margin: var(--ds-space-100, 8px) 0 0; color: var(--ds-text-subtle); }
@@ -93,35 +167,9 @@ body {
 .admin .text-danger { color: var(--ds-text-danger); }
 .admin-search { display: flex; flex-wrap: wrap; gap: var(--ds-space-100, 8px); align-items: center; margin: var(--ds-space-300, 24px) 0 var(--ds-space-150, 12px); }
 .admin-search label { font-weight: 600; }
-.admin-search input {
-  flex: 1 1 200px;
-  max-width: 280px;
-  box-sizing: border-box;
-  height: 2rem;
-  padding: 0 var(--ds-space-100, 8px);
-  font: inherit;
-  color: inherit;
-  background: var(--ds-background-input);
-  border: 1px solid var(--ds-border-input);
-  border-radius: 4px;
-}
+.admin-search input { flex: 1 1 200px; max-width: 280px; }
 .admin-status { min-height: 16px; margin-bottom: var(--ds-space-100, 8px); }
-.admin-error, .admin-more { margin-top: var(--ds-space-200, 16px); }
-.admin button {
-  font: inherit;
-  font-weight: 500;
-  min-height: 2rem;
-  padding: 0 var(--ds-space-150, 12px);
-  color: var(--ds-text);
-  background: var(--ds-background-neutral);
-  border: 0;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.admin button:hover { background: var(--ds-background-neutral-hovered); }
-.admin button.link { min-height: 0; padding: 0; font-weight: 400; color: var(--ds-link); background: none; }
-.admin button.link:hover { background: none; text-decoration: underline; }
-.admin button:focus-visible, .admin input:focus-visible { outline: 2px solid var(--ds-border-focused); outline-offset: 2px; }
+.admin-more { margin-top: var(--ds-space-200, 16px); }
 .projects { width: 100%; border-collapse: collapse; }
 .projects th, .projects td { padding: var(--ds-space-075, 6px) var(--ds-space-100, 8px); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--ds-border); }
 .projects thead th { color: var(--ds-text-subtle); border-bottom-width: 2px; font-size: 12px; line-height: 16px; font-weight: 500; }
@@ -155,11 +203,9 @@ input.switch::after {
 }
 input.switch:checked { background: var(--ds-background-success-bold); }
 input.switch:checked::after { transform: translateX(1rem); }
-input.switch:focus-visible { outline: 2px solid var(--ds-border-focused); outline-offset: 2px; }
 .row-status { display: flex; flex-direction: column; margin-top: var(--ds-space-050, 4px); font-size: 12px; line-height: 16px; }
 .row-status > span:empty { display: none; }
-/* A saving switch stays focusable (aria-disabled) and keeps its position, dimmed */
-input.switch[aria-disabled='true'], .admin button[aria-disabled='true'] { opacity: 0.6; cursor: progress; }
+input.switch[aria-disabled='true'] { opacity: 0.6; cursor: progress; }
 @media (prefers-reduced-motion: reduce) {
   input.switch, input.switch::after { transition: none; }
 }

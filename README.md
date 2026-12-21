@@ -33,8 +33,8 @@ Jira's native date fields show static values. Teams tracking SLAs or internal de
 | 📊 **Smart states** | On track, Due soon, Paused, Breached, Met, Missed, No deadline - with color-coded badges |
 | ⏸️ **Pause label** | Issues in configured pause statuses show a Paused badge; the deadline and the countdown are not changed |
 | 🪶 **Zero cost** | Pure frontend, no function modules, no storage, no egress - runs entirely on Atlassian |
-| ⚡ **Lightweight** | Single static resource, three modules (panel, project settings, admin page), ~840 kB bundle |
-| 🎨 **Native look** | Atlaskit components with Atlassian design tokens (light/dark) |
+| ⚡ **Lightweight** | Single static resource, three modules (panel, project settings, admin page), ~330 kB of JS, no UI library |
+| 🎨 **Native look** | Plain HTML with Atlassian design tokens (light/dark) |
 | 🔒 **Off by default** | Jira administrators turn the app on per project on one admin page; each project is then configured in its own settings |
 
 ---
@@ -222,7 +222,7 @@ forge install -e production --site your-site.atlassian.net --product jira
 ├── package.json                   # Root package.json
 ├── static/
 │   └── app/
-│       ├── package.json           # App dependencies (React, Vite, Atlaskit)
+│       ├── package.json           # App dependencies (React, Vite, Forge bridge)
 │       ├── vite.config.js         # Vite configuration
 │       ├── src/
 │       │   ├── main.jsx           # Entry point, routes by moduleKey
@@ -230,6 +230,8 @@ forge install -e production --site your-site.atlassian.net --product jira
 │       │   ├── appInfo.js         # Display name in code
 │       │   ├── manifest.test.js   # Manifest example matches the code
 │       │   ├── App.css            # Styles with design tokens
+│       │   ├── ui/
+│       │   │   └── Message.jsx     # The one message component (from the template)
 │       │   ├── admin/
 │       │   │   ├── AdminPage.jsx   # Jira admin page: On/Off per project
 │       │   │   └── adminRows.js    # Admin list state (search, paging, races)
