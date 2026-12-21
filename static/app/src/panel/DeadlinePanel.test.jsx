@@ -100,6 +100,9 @@ describe('DeadlinePanel refresh', () => {
     await act(async () => root.render(<DeadlinePanel context={context} />));
 
     expect(container.textContent).toContain('Breached');
+    // The lozenge takes its colors from the card tone and names the state in text
+    expect(container.querySelector('.countdown').classList.contains('tone-danger')).toBe(true);
+    expect(container.querySelector('.countdown .lozenge').textContent).toBe('Breached');
     expect(container.textContent).toContain('Was due Oct 1, 23:59');
     expect(container.textContent).toContain('Overdue');
     expect(container.textContent).not.toContain('effective');

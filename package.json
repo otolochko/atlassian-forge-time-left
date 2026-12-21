@@ -4,9 +4,6 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "config": {
-    "maxBundleKb": 1100
-  },
   "scripts": {
     "setup": "git config core.hooksPath .githooks && npm --prefix static/app ci",
     "build": "npm --prefix static/app run build",

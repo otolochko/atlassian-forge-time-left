@@ -33,8 +33,8 @@ Jira's native date fields show static values. Teams tracking SLAs or internal de
 | 📊 **Smart states** | On track, Due soon, Paused, Breached, Met, Missed, No deadline - with color-coded badges |
 | ⏸️ **Pause label** | Issues in configured pause statuses show a Paused badge; the deadline and the countdown are not changed |
 | 🪶 **Zero cost** | Pure frontend, no function modules, no storage, no egress - runs entirely on Atlassian |
-| ⚡ **Lightweight** | Single static resource, three modules (panel, project settings, admin page), ~840 kB bundle |
-| 🎨 **Native look** | Atlaskit components with Atlassian design tokens (light/dark) |
+| ⚡ **Lightweight** | Single static resource, three modules (panel, project settings, admin page), ~330 kB of JS, no UI library |
+| 🎨 **Native look** | Plain HTML with Atlassian design tokens (light/dark) |
 | 🔒 **Off by default** | Jira administrators turn the app on per project on one admin page; each project is then configured in its own settings |
 
 ---
@@ -222,7 +222,7 @@ forge install -e production --site your-site.atlassian.net --product jira
 ├── package.json                   # Root package.json
 ├── static/
 │   └── app/
-│       ├── package.json           # App dependencies (React, Vite, Atlaskit)
+│       ├── package.json           # App dependencies (React, Vite, Forge bridge)
 │       ├── vite.config.js         # Vite configuration
 │       ├── src/
 │       │   ├── main.jsx           # Entry point, routes by moduleKey
@@ -230,6 +230,8 @@ forge install -e production --site your-site.atlassian.net --product jira
 │       │   ├── appInfo.js         # Display name in code
 │       │   ├── manifest.test.js   # Manifest example matches the code
 │       │   ├── App.css            # Styles with design tokens
+│       │   ├── ui/
+│       │   │   └── Message.jsx     # The one message component (from the template)
 │       │   ├── admin/
 │       │   │   ├── AdminPage.jsx   # Jira admin page: On/Off per project
 │       │   │   └── adminRows.js    # Admin list state (search, paging, races)
@@ -278,13 +280,13 @@ The clock can be in one of seven states, determined by the `computeClock` functi
 
 | State | Condition | Appearance |
 |---|---|---|
-| **on-track** | Remaining time > 0, not paused, not in warning | Green (success) |
-| **warning** | Remaining time below threshold (hours or %) | Yellow/Orange (moved) |
-| **paused** | Issue is in a configured pause status | Gray (default) |
-| **breached** | Remaining time < 0 (overdue) | Red (removed) |
-| **met** | Issue completed with remaining time ≥ 0 | Green (success) |
-| **missed** | Issue completed with remaining time < 0 | Red (removed) |
-| **no-deadline** | No deadline field configured or field is empty | Gray (default) |
+| **on-track** | Remaining time > 0, not paused, not in warning | Green (success tone) |
+| **warning** | Remaining time below threshold (hours or %) | Yellow/Orange (warning tone) |
+| **paused** | Issue is in a configured pause status | Gray (neutral tone) |
+| **breached** | Remaining time < 0 (overdue) | Red (danger tone) |
+| **met** | Issue completed with remaining time ≥ 0 | Green (success tone) |
+| **missed** | Issue completed with remaining time < 0 | Red (danger tone) |
+| **no-deadline** | No deadline field configured or field is empty | Gray (neutral tone) |
 
 > [!NOTE]
 > *Breached* always wins over *paused*. If an issue is both paused and breached, it shows as Breached.

@@ -43,6 +43,8 @@ describe('manifest.yml.example', () => {
     expect(manifest).toMatch(/jira:adminPage:\n {4}- key: time-left-admin\n/);
     expect(manifest).toMatch(/- manage:jira-project\b/);
     expect(manifest).not.toMatch(/delete:/);
+    // No UI library injects <style> tags any more, so styles need no CSP exception
+    expect(manifest).not.toMatch(/unsafe-inline/);
     expect(manifest).toMatch(/app\/REPLACE_ME/);
   });
 

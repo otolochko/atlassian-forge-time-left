@@ -39,9 +39,6 @@ resources:
   - key: main
     path: static/app/build
 permissions:
-  content:
-    styles:
-      - unsafe-inline # Atlaskit components inject <style> tags
   scopes:
     - read:jira-work
     - manage:jira-project # PUT the time-left-config and time-left-availability project properties

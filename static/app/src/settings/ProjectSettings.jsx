@@ -1,13 +1,9 @@
-import { useEffect, useState } from 'react';
-import Button from '@atlaskit/button/new';
-import Checkbox from '@atlaskit/checkbox';
-import SectionMessage from '@atlaskit/section-message';
-import Select from '@atlaskit/select';
-import Textfield from '@atlaskit/textfield';
+import { useEffect, useRef, useState } from 'react';
 import { APP_NAME } from '../appInfo';
 import { readAvailability } from '../lib/availability';
 import { NO_START, readConfig, validateConfig, writeConfig } from '../lib/config';
 import { JiraError, jiraGet } from '../lib/jira';
+import Message from '../ui/Message';
 
 const DEFAULTS = {
   version: 1,
@@ -30,6 +26,13 @@ const ZONE_OPTIONS = [
   ...FIXED_ZONES,
   ...Intl.supportedValuesOf('timeZone').map((z) => ({ label: z, value: z })),
 ];
+
+/**
+ * A saved value missing from the options (a field deleted in Jira, or a time zone this browser lists under
+ * another name) gets its own option, so the select shows what Save writes instead of falling back to the first one.
+ */
+const isMissing = (options, value) => Boolean(value) && !options.some((o) => o.value === value);
+const withSaved = (options, value, label) => (isMissing(options, value) ? [...options, { label: label(value), value }] : options);
 
 async function loadOptions(projectKey) {
   const [fields, byType] = await Promise.all([
@@ -85,7 +88,10 @@ export default function ProjectSettings({ context }) {
   const [options, setOptions] = useState(null);
   const [saved, setSaved] = useState(null);
   const [form, setForm] = useState(DEFAULTS);
-  const [message, setMessage] = useState(null); // { type: 'error' | 'ok', text }
+  const [message, setMessage] = useState(null); // { type: 'error' | 'ok', text, id }
+  const messageId = useRef(0);
+  // Each result gets a new id, so its Message mounts afresh: a repeated error alert is announced again
+  const show = (type, text) => setMessage({ type, text, id: ++messageId.current });
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
@@ -100,7 +106,7 @@ export default function ProjectSettings({ context }) {
   }, [projectId, projectKey]);
 
   if (loadFailed) {
-    return <SectionMessage appearance="error">Could not load the settings. Try reloading the page.</SectionMessage>;
+    return <Message appearance="danger" role="alert">Could not load the settings. Try reloading the page.</Message>;
   }
   if (!options) return <p className="muted">Loading…</p>;
   // The display condition hides this page for projects that are off; this also covers a stale page or a direct link
@@ -108,9 +114,9 @@ export default function ProjectSettings({ context }) {
     return (
       <div className="settings">
         <h2>{APP_NAME}</h2>
-        <SectionMessage appearance="information" title={`${APP_NAME} is turned off for this project`}>
-          A Jira administrator can turn it on in Jira settings, under Apps, {APP_NAME}.
-        </SectionMessage>
+        <Message title={`${APP_NAME} is turned off for this project`}>
+          <p>A Jira administrator can turn it on in Jira settings, under Apps, {APP_NAME}.</p>
+        </Message>
       </div>
     );
   }
@@ -124,11 +130,13 @@ export default function ProjectSettings({ context }) {
     });
 
   const fieldOptions = options.dateFields.map((f) => ({ label: `${f.name} (${f.id})`, value: f.id }));
-  const startOptions = [
-    { label: 'Issue created', value: '' },
-    { label: 'None (deadline only)', value: NO_START },
-    ...fieldOptions,
-  ];
+  const unavailable = (id) => `Unavailable field (${id})`;
+  const startBase = [{ label: 'Issue created', value: '' }, { label: 'None (deadline only)', value: NO_START }, ...fieldOptions];
+  const deadlineMissing = isMissing(fieldOptions, form.deadlineFieldId);
+  const startMissing = isMissing(startBase, form.startFieldId);
+  const deadlineOptions = withSaved(fieldOptions, form.deadlineFieldId, unavailable);
+  const startOptions = withSaved(startBase, form.startFieldId, unavailable);
+  const zoneOptions = withSaved(ZONE_OPTIONS, form.timeZone, (zone) => zone);
   const unitOptions = form.startFieldId === NO_START ? THRESHOLD_UNITS.slice(0, 1) : THRESHOLD_UNITS;
 
   const setStart = (value) =>
@@ -140,18 +148,19 @@ export default function ProjectSettings({ context }) {
 
   const save = async (e) => {
     e.preventDefault();
+    setMessage(null); // the previous result is out of date while this save runs
     const check = validateConfig(form);
-    if (!check.ok) return setMessage({ type: 'error', text: check.error });
+    if (!check.ok) return show('error', check.error);
     try {
       await writeConfig(project.id, check.config);
       setSaved(check.config);
-      setMessage({ type: 'ok', text: 'Saved.' });
+      show('ok', 'Saved.');
     } catch (err) {
       const text =
         err instanceof JiraError && err.status === 403
           ? 'Only Jira administrators can change these settings.'
           : `Could not save the settings. Try again.${err instanceof JiraError ? ` (HTTP ${err.status})` : ''}`;
-      setMessage({ type: 'error', text });
+      show('error', text);
     }
   };
 
@@ -161,34 +170,37 @@ export default function ProjectSettings({ context }) {
 
       <div className="field">
         <label htmlFor="dc-deadline" className="field-label">Deadline field</label>
-        <Select
-          inputId="dc-deadline"
-          placeholder="Select a field…"
-          options={fieldOptions}
-          value={fieldOptions.find((o) => o.value === form.deadlineFieldId) ?? null}
-          onChange={(o) => set({ deadlineFieldId: o?.value ?? '' })}
-        />
+        <select id="dc-deadline" value={form.deadlineFieldId} onChange={(e) => set({ deadlineFieldId: e.target.value })}
+          aria-invalid={deadlineMissing || undefined} aria-describedby={deadlineMissing ? 'dc-deadline-error' : undefined}>
+          <option value="" disabled>Select a field…</option>
+          {deadlineOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        {deadlineMissing && (
+          <p className="field-error" id="dc-deadline-error">
+            This field is no longer available in Jira, so the panel shows a warning instead of the countdown. Choose another field.
+          </p>
+        )}
       </div>
 
       <div className="field">
         <label htmlFor="dc-start" className="field-label">Start of the clock</label>
-        <Select
-          inputId="dc-start"
-          options={startOptions}
-          value={startOptions.find((o) => o.value === (form.startFieldId ?? '')) ?? null}
-          onChange={(o) => setStart(o?.value ?? '')}
-        />
+        <select id="dc-start" value={form.startFieldId ?? ''} onChange={(e) => setStart(e.target.value)}
+          aria-invalid={startMissing || undefined} aria-describedby={startMissing ? 'dc-start-error' : undefined}>
+          {startOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        {startMissing && (
+          <p className="field-error" id="dc-start-error">
+            This field is no longer available in Jira, so the clock starts when the issue was created. Choose another start.
+          </p>
+        )}
       </div>
 
       <div className="field">
         <label htmlFor="dc-zone" className="field-label">Time zone for values without an offset</label>
-        <Select
-          inputId="dc-zone"
-          options={ZONE_OPTIONS}
-          value={ZONE_OPTIONS.find((o) => o.value === (form.timeZone ?? '')) ?? PROFILE_ZONE}
-          onChange={(o) => set({ timeZone: o?.value || null })}
-        />
-        <p className="muted">
+        <select id="dc-zone" value={form.timeZone ?? ''} aria-describedby="dc-zone-help" onChange={(e) => set({ timeZone: e.target.value || null })}>
+          {zoneOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        <p className="muted" id="dc-zone-help">
           For text fields such as 2026-11-23 12:00:00. Values with an offset or a date only are not affected. Set the zone the other system writes in; otherwise each viewer&apos;s own zone is used.
         </p>
       </div>
@@ -196,13 +208,14 @@ export default function ProjectSettings({ context }) {
       <fieldset>
         <legend>Due soon threshold</legend>
         <div className="threshold">
-          <Select
+          <select
             aria-label="Threshold unit"
-            options={unitOptions}
-            value={THRESHOLD_UNITS.find((o) => o.value === form.warning.type)}
-            onChange={(o) => set({ warning: { type: o.value, value: o.value === 'hours' ? 4 : 20 } })}
-          />
-          <Textfield
+            value={form.warning.type}
+            onChange={(e) => set({ warning: { type: e.target.value, value: e.target.value === 'hours' ? 4 : 20 } })}
+          >
+            {unitOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          <input
             type="number"
             aria-label="Threshold value"
             min={form.warning.type === 'hours' ? 0.5 : 1}
@@ -218,22 +231,20 @@ export default function ProjectSettings({ context }) {
         <legend>Pause statuses</legend>
         <div className="statuses">
           {options.statuses.map((s) => (
-            <Checkbox
-              key={s.id}
-              label={s.name}
-              isChecked={form.pauseStatusIds.includes(s.id)}
-              onChange={() => toggleStatus(s.id)}
-            />
+            <label key={s.id} className="check">
+              <input type="checkbox" checked={form.pauseStatusIds.includes(s.id)} onChange={() => toggleStatus(s.id)} />
+              {s.name}
+            </label>
           ))}
         </div>
       </fieldset>
 
-      <Button type="submit" appearance="primary">Save</Button>
-      {message && (
-        <div className="message" aria-live="polite">
-          <SectionMessage appearance={message.type === 'error' ? 'error' : 'success'}>{message.text}</SectionMessage>
-        </div>
-      )}
+      <button type="submit" className="primary">Save</button>
+      {message?.type === 'error' && <Message key={message.id} appearance="danger" role="alert">{message.text}</Message>}
+      {/* Always mounted, so screen readers announce "Saved." as a change inside an existing live region */}
+      <div role="status">
+        {message?.type === 'ok' && <Message key={message.id} appearance="success">{message.text}</Message>}
+      </div>
 
       <h3>Current saved settings</h3>
       {saved ? <Summary config={saved} options={options} /> : <p className="muted">Not configured.</p>}

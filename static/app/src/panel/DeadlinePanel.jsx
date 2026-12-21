@@ -1,27 +1,26 @@
 import { useEffect, useState } from 'react';
 import { events } from '@forge/bridge';
-import Lozenge from '@atlaskit/lozenge';
-import SectionMessage from '@atlaskit/section-message';
 import { APP_NAME } from '../appInfo';
 import { readAvailability } from '../lib/availability';
 import { computeClock, parseJiraDate, resolveDateField } from '../lib/clock';
 import { NO_START, readConfig } from '../lib/config';
 import { formatCountdown, formatDateTime, formatSpan } from '../lib/format';
 import { jiraGet } from '../lib/jira';
+import Message from '../ui/Message';
 import { useTicker } from './useTicker';
 
 const DAY = 24 * 3600e3;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
-// `title` names the number above it; `tone` colors the countdown and progress bar; `appearance` is the Atlaskit Lozenge color
+// `title` names the number above it; `tone` colors the countdown, the progress bar and the state lozenge
 const BADGES = {
-  'on-track': { title: 'Time remaining', label: 'On track', tone: 'success', appearance: 'success' },
-  warning: { title: 'Time remaining', label: 'Due soon', tone: 'warning', appearance: 'moved' },
-  paused: { title: 'Time remaining', label: 'Paused', tone: 'neutral', appearance: 'default' },
-  breached: { title: 'Overdue', label: 'Breached', tone: 'danger', appearance: 'removed' },
-  met: { title: 'Left at completion', label: 'Met', tone: 'success', appearance: 'success' },
-  missed: { title: 'Late at completion', label: 'Missed', tone: 'danger', appearance: 'removed' },
-  'no-deadline': { title: 'Time remaining', label: 'No deadline', tone: 'neutral', appearance: 'default' },
+  'on-track': { title: 'Time remaining', label: 'On track', tone: 'success' },
+  warning: { title: 'Time remaining', label: 'Due soon', tone: 'warning' },
+  paused: { title: 'Time remaining', label: 'Paused', tone: 'neutral' },
+  breached: { title: 'Overdue', label: 'Breached', tone: 'danger' },
+  met: { title: 'Left at completion', label: 'Met', tone: 'success' },
+  missed: { title: 'Late at completion', label: 'Missed', tone: 'danger' },
+  'no-deadline': { title: 'Time remaining', label: 'No deadline', tone: 'neutral' },
 };
 
 class PanelError extends Error {}
@@ -125,12 +124,12 @@ export default function DeadlinePanel({ context }) {
   let body;
   if (error === 'field-missing') {
     body = (
-      <SectionMessage appearance="warning">
+      <Message appearance="warning" role="alert">
         The configured deadline field no longer exists. Ask a Jira administrator to update the settings.
-      </SectionMessage>
+      </Message>
     );
   } else if (error) {
-    body = <SectionMessage appearance="error">Could not load the countdown. Try reloading the issue.</SectionMessage>;
+    body = <Message appearance="danger" role="alert">Could not load the countdown. Try reloading the issue.</Message>;
   } else if (!data) {
     body = <p className="muted">Loading…</p>;
   } else if (!data.config) {
@@ -165,7 +164,7 @@ export default function DeadlinePanel({ context }) {
           {clock.state !== 'no-deadline' && <span className="time">{formatCountdown(clock.remaining)}</span>}
           {clock.state === 'breached' && clock.isPaused && <span className="hint">paused</span>}
           <span className="badge">
-            <Lozenge appearance={badge.appearance} maxWidth="100%">{badge.label}</Lozenge>
+            <span className="lozenge">{badge.label}</span>
           </span>
         </div>
         {clock.state !== 'no-deadline' && clock.elapsedFraction != null && (
