@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../lib/availability', () => ({ readAvailability: vi.fn() }));
 vi.mock('../lib/config', () => ({
   NO_START: 'none',
   readConfig: vi.fn(),
@@ -11,6 +12,7 @@ vi.mock('../lib/config', () => ({
 }));
 vi.mock('../lib/jira', () => ({ JiraError: class extends Error {}, jiraGet: vi.fn() }));
 
+import { readAvailability } from '../lib/availability';
 import { readConfig } from '../lib/config';
 import { jiraGet } from '../lib/jira';
 import ProjectSettings from './ProjectSettings';
@@ -29,6 +31,7 @@ describe('ProjectSettings', () => {
         : [{ statuses: [{ id: '5', name: 'Waiting for customer' }] }]
     );
     readConfig.mockResolvedValue(null);
+    readAvailability.mockResolvedValue(true);
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -40,14 +43,35 @@ describe('ProjectSettings', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders the form with the app disabled by default', async () => {
+  it('renders the form without an on/off switch when the project is turned on', async () => {
     await act(async () => root.render(<ProjectSettings context={context} />));
     await act(async () => {});
 
+    expect(readAvailability).toHaveBeenCalledWith('10000');
     expect(container.textContent).toContain('Time left');
     expect(container.textContent).toContain('Waiting for customer');
     expect(container.textContent).toContain('Not configured.');
-    expect(container.querySelector('#dc-enabled').checked).toBe(false);
+    expect(container.querySelector('form')).not.toBeNull();
+    expect(container.querySelector('#dc-enabled')).toBeNull();
+  });
+
+  it('shows a notice and no form when the project is turned off', async () => {
+    readAvailability.mockResolvedValue(false);
+    await act(async () => root.render(<ProjectSettings context={context} />));
+    await act(async () => {});
+
+    expect(container.textContent).toContain('Time left is turned off for this project');
+    expect(container.textContent).toContain('Jira settings, under Apps');
+    expect(container.querySelector('form')).toBeNull();
+  });
+
+  it('shows the load error, not the form, when availability cannot be read', async () => {
+    readAvailability.mockRejectedValue(new Error('network'));
+    await act(async () => root.render(<ProjectSettings context={context} />));
+    await act(async () => {});
+
+    expect(container.textContent).toContain('Could not load the settings');
+    expect(container.querySelector('form')).toBeNull();
   });
 
   // The Atlaskit bundle contains a Statsig client; the app must never make external requests

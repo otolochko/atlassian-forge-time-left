@@ -6,19 +6,35 @@ modules:
       label: Time to deadline
       icon: resource:main;icon.svg
       description: Live countdown to the configured deadline field
+      # Shown only when a Jira admin turned the app on for the project (admin page below) and its settings were
+      # saved. Conditions on one level must all be true. Jira compares the stored boolean as a string; a project
+      # without the property is off.
       displayConditions:
         entityPropertyEqualTo:
           entity: project
-          propertyKey: time-left-config
+          propertyKey: time-left-availability
           objectName: enabled
           value: 'true'
+        entityPropertyExists:
+          entity: project
+          propertyKey: time-left-config
   jira:projectSettingsPage:
     - key: time-left-settings
       resource: main
       title: Time left
-      # Only Jira administrators can enable the app for a project
+      # Only Jira administrators, and only in projects where the app is turned on
       displayConditions:
         hasGlobalPermission: ADMINISTER
+        entityPropertyEqualTo:
+          entity: project
+          propertyKey: time-left-availability
+          objectName: enabled
+          value: 'true'
+  jira:adminPage:
+    - key: time-left-admin
+      resource: main
+      title: Time left
+      icon: resource:main;icon.svg
 resources:
   - key: main
     path: static/app/build
@@ -28,7 +44,7 @@ permissions:
       - unsafe-inline # Atlaskit components inject <style> tags
   scopes:
     - read:jira-work
-    - manage:jira-project
+    - manage:jira-project # PUT the time-left-config and time-left-availability project properties
 app:
   runtime:
     name: nodejs24.x

@@ -33,9 +33,9 @@ Jira's native date fields show static values. Teams tracking SLAs or internal de
 | 📊 **Smart states** | On track, Due soon, Paused, Breached, Met, Missed, No deadline - with color-coded badges |
 | ⏸️ **Pause label** | Issues in configured pause statuses show a Paused badge; the deadline and the countdown are not changed |
 | 🪶 **Zero cost** | Pure frontend, no function modules, no storage, no egress - runs entirely on Atlassian |
-| ⚡ **Lightweight** | Single static resource, two modules (panel + settings), ~840 kB bundle |
+| ⚡ **Lightweight** | Single static resource, three modules (panel, project settings, admin page), ~840 kB bundle |
 | 🎨 **Native look** | Atlaskit components with Atlassian design tokens (light/dark) |
-| 🔒 **Per-project** | Configured via project settings, enabled/disabled independently per project |
+| 🔒 **Off by default** | Jira administrators turn the app on per project on one admin page; each project is then configured in its own settings |
 
 ---
 
@@ -64,18 +64,24 @@ flowchart LR
 
 ## 🗄️ Stored data
 
-**Configuration is stored as a Jira project property, not in Forge storage.**
+**Both records are Jira project properties, not Forge storage.**
 
-### Location
-- Jira REST API: `POST /rest/api/3/project/{projectId}/properties/time-left-config`
-- Readable/writable by users with `manage:jira-project` scope (Jira administrators)
+### Availability: `time-left-availability`
+
+- Jira REST API: `PUT /rest/api/3/project/{projectId}/properties/time-left-availability`, written only by the admin page
+- Value: `{ "enabled": true }` or `{ "enabled": false }`. Only `true` turns the app on: a project without the property is off, and so is every new project
+- Turning a project off writes `false` and keeps its settings, so turning it on again restores them
+
+### Settings: `time-left-config`
+
+- Jira REST API: `PUT /rest/api/3/project/{projectId}/properties/time-left-config`, written by the project settings page
+- Both writes need the `manage:jira-project` scope and the Administer projects or Administer Jira permission
 
 ### Structure
 
 ```json
 {
   "version": 1,
-  "enabled": true,
   "deadlineFieldId": "customfield_10234",
   "startFieldId": null,
   "warning": { "type": "hours", "value": 4 },
@@ -88,7 +94,6 @@ flowchart LR
 | Field | Type | Description |
 |---|---|---|
 | `version` | number | Config schema version (currently 1) |
-| `enabled` | boolean | Whether the countdown panel is shown for this project |
 | `deadlineFieldId` | string | Jira field ID for the deadline (custom Date Time or system Due date) |
 | `startFieldId` | string\|null | Jira field ID for the clock start, or `null` for issue created, or `"none"` for deadline-only |
 | `warning.type` | string | Threshold type: `"hours"` or `"percent"` |
@@ -96,11 +101,13 @@ flowchart LR
 | `pauseStatusIds` | string[] | Status IDs that show the Paused badge (the deadline is not extended) |
 | `timeZone` | string\|absent | Optional IANA zone (for example `Europe/Kyiv`) used to read datetime values that have no offset, such as the text `2026-11-23 12:00:00`. Absent means each viewer's own time zone, so set it for text fields |
 
+Configs saved before the admin page existed also carry `enabled`. The app ignores it and drops it on the next save; only the availability property turns the app on.
+
 > [!WARNING]
-> Invalid or missing configuration means the app is "not configured" for that project. The panel remains hidden until valid config with `enabled: true` exists.
+> Invalid or missing configuration means the app is "not configured" for that project.
 
 > [!NOTE]
-> The display condition in `manifest.yml` uses `entityPropertyEqualTo` on `time-left-config.enabled == 'true'`, so the panel only appears in configured, enabled projects.
+> The panel's display conditions in `manifest.yml` need both `time-left-availability.enabled == 'true'` (`entityPropertyEqualTo`) and an existing `time-left-config` (`entityPropertyExists`), so the panel only appears in projects that are turned on and have saved settings. The settings page needs `hasGlobalPermission: ADMINISTER` and the same availability condition.
 
 ---
 
@@ -111,7 +118,7 @@ The app requests only the permissions it needs to function:
 | Scope | Why |
 |---|---|
 | `read:jira-work` | Read issues, fields, statuses, and the project property configuration |
-| `manage:jira-project` | Write the `time-left-config` project property (saving settings) |
+| `manage:jira-project` | Write the `time-left-config` (project settings) and `time-left-availability` (admin page) project properties |
 
 > [!IMPORTANT]
 > Adding or changing scopes requires `forge deploy` followed by `forge install --upgrade`.
@@ -120,13 +127,16 @@ The app requests only the permissions it needs to function:
 
 ## ⚙️ Configuration
 
-Settings are managed in **Project settings → Time left** (visible only to Jira administrators due to the `hasGlobalPermission: ADMINISTER` display condition).
+### Turning the app on
 
-### Settings page options
+The app is off in every project until a Jira administrator turns it on in **Jira settings → Apps → Time left**. That admin page lists all projects with search and paging and has one On/Off switch per project; it has no other settings. When a project is off, both the countdown panel and the project's Time left settings page are hidden.
+
+### Project settings
+
+Once a project is on, its settings are managed in **Project settings → Time left** (visible only to Jira administrators, and only in projects that are on). The panel appears after the settings are saved.
 
 | Option | Values | Default |
 |---|---|---|
-| **Enabled** | Toggle | `false` |
 | **Deadline field** | Any Date, Date Time or custom text field (text must look like `2026-11-23 12:00:00`; anything else shows No deadline) | - |
 | **Clock starts** | Issue created / None / Any Date, Date Time or custom text field | Issue created |
 | **Due soon threshold** | Hours left or Percent of total time | 4 hours |
@@ -136,11 +146,12 @@ Settings are managed in **Project settings → Time left** (visible only to Jira
 ### Access control
 
 - **Who can view:** Any user who can view the issue can see the countdown panel
-- **Who can configure:** Only Jira administrators can access the settings page (manifest display condition)
+- **Who can turn the app on or off:** Jira administrators, on the admin page (Jira itself limits `jira:adminPage` to them)
+- **Who can configure:** Only Jira administrators can access the settings page, and only in projects that are on (manifest display conditions)
 - **Who can write config:** Users need `manage:jira-project` scope; Jira returns 403 if the user lacks permission, and the settings page shows a friendly message
 
 > [!NOTE]
-> This is a **UI restriction, not a security boundary**: a project admin can still write the `time-left-config` property via the Jira REST API directly. The panel only displays data the viewing user can already see in Jira.
+> This is a **UI restriction, not a security boundary**: a project admin can still write the `time-left-config` and `time-left-availability` properties via the Jira REST API directly. The panel only displays data the viewing user can already see in Jira.
 
 ---
 
@@ -215,8 +226,15 @@ forge install -e production --site your-site.atlassian.net --product jira
 │       ├── vite.config.js         # Vite configuration
 │       ├── src/
 │       │   ├── main.jsx           # Entry point, routes by moduleKey
+│       │   ├── modules.js         # Module keys from the manifest
+│       │   ├── appInfo.js         # Display name in code
+│       │   ├── manifest.test.js   # Manifest example matches the code
 │       │   ├── App.css            # Styles with design tokens
+│       │   ├── admin/
+│       │   │   ├── AdminPage.jsx   # Jira admin page: On/Off per project
+│       │   │   └── adminRows.js    # Admin list state (search, paging, races)
 │       │   ├── lib/
+│       │   │   ├── availability.js # time-left-availability property and project search
 │       │   │   ├── clock.js        # Pure core: parse, timeline, compute
 │       │   │   ├── clock.test.js   # Unit tests for clock.js
 │       │   │   ├── config.js       # Config validation + Jira project property I/O
@@ -240,12 +258,16 @@ forge install -e production --site your-site.atlassian.net --product jira
 ## 🧪 Manual Test Plan
 
 - [ ] **Create field:** Create a Date Time custom field "Deadline" and add it to a test project's screens
-- [ ] **Configure:** In *Project settings → Time left*, enable the app, choose "Deadline", set threshold to 4 hours, and select a pause status like "Waiting for customer"
+- [ ] **Off by default:** Before turning anything on, the panel and *Project settings → Time left* are hidden in every project, including a new one
+- [ ] **Turn on:** In *Jira settings → Apps → Time left*, find the test project and turn it on. *Project settings → Time left* appears; the panel stays hidden until settings are saved
+- [ ] **Configure:** In *Project settings → Time left*, choose "Deadline", set threshold to 4 hours, select a pause status like "Waiting for customer", and save
 - [ ] **Check states:** Verify deadline in 2 days (On track), in 2 hours (Due soon), in the past (Breached), and empty (No deadline)
 - [ ] **Test pauses:** Move the issue to the pause status: the badge says Paused and the countdown keeps running. Move it back: the badge returns to normal
 - [ ] **Resolution:** Resolve the issue before and after the deadline to verify *Met* and *Missed* with correct "to spare"/"late" values
 - [ ] **System field:** Switch the deadline field to the system *Due date* to check end-of-day behavior in your timezone
-- [ ] **Unconfigured project:** Ensure the panel does not appear in a project without config
+- [ ] **Unconfigured project:** Ensure the panel does not appear in a project that is on but has no saved settings
+- [ ] **Turn off:** Turn the project off on the admin page: the panel and the settings page disappear after a reload; turn it on again and the saved settings are back
+- [ ] **Not an admin:** A user without Administer Jira sees neither the admin page nor the settings page
 - [ ] **UI Edge cases:** Test in Dark mode and with a narrow browser window
 
 ---

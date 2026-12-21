@@ -71,7 +71,7 @@ The site asks to confirm the scopes. `forge install` needs Jira admin rights on 
 ```bash
 forge tunnel      # hot reload; for Custom UI also run: npm --prefix static/app run dev
 ```
-The panel only appears in projects where Project settings → Time left has a saved config with `enabled: true`. Still to verify by hand: the display condition works and the iframe resizes to its content.
+Everything is off after install. Turn a test project on in Jira settings → Apps → Time left, then save its settings in Project settings → Time left: the panel only appears in projects that are on and have saved settings. Still to verify by hand: the display conditions of the panel and the settings page work, and the iframe resizes to its content.
 
 **7. When everything works, go to staging, then production** (commands below). Users who are not the app owner can only grant consent in `production`.
 
