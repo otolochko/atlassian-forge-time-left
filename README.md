@@ -280,13 +280,13 @@ The clock can be in one of seven states, determined by the `computeClock` functi
 
 | State | Condition | Appearance |
 |---|---|---|
-| **on-track** | Remaining time > 0, not paused, not in warning | Green (success) |
-| **warning** | Remaining time below threshold (hours or %) | Yellow/Orange (moved) |
-| **paused** | Issue is in a configured pause status | Gray (default) |
-| **breached** | Remaining time < 0 (overdue) | Red (removed) |
-| **met** | Issue completed with remaining time ≥ 0 | Green (success) |
-| **missed** | Issue completed with remaining time < 0 | Red (removed) |
-| **no-deadline** | No deadline field configured or field is empty | Gray (default) |
+| **on-track** | Remaining time > 0, not paused, not in warning | Green (success tone) |
+| **warning** | Remaining time below threshold (hours or %) | Yellow/Orange (warning tone) |
+| **paused** | Issue is in a configured pause status | Gray (neutral tone) |
+| **breached** | Remaining time < 0 (overdue) | Red (danger tone) |
+| **met** | Issue completed with remaining time ≥ 0 | Green (success tone) |
+| **missed** | Issue completed with remaining time < 0 | Red (danger tone) |
+| **no-deadline** | No deadline field configured or field is empty | Gray (neutral tone) |
 
 > [!NOTE]
 > *Breached* always wins over *paused*. If an issue is both paused and breached, it shows as Breached.

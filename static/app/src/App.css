@@ -153,8 +153,11 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .settings legend { font-weight: 600; padding: 0 4px; }
 .settings .threshold { display: grid; grid-template-columns: 1fr 120px; gap: 8px; }
 .settings .threshold input { width: 100%; }
-.statuses { max-height: 200px; overflow: auto; }
+.statuses { max-height: 200px; overflow: auto; padding: 0 4px; } /* room for the 2px focus ring + 2px offset */
 .check { display: flex; gap: 8px; align-items: center; padding: 4px 0; cursor: pointer; }
+/* DESIGN.md 5.8: invalid state, with the error text linked by aria-describedby */
+select[aria-invalid='true'] { border-color: var(--ds-border-danger); }
+.field-error { margin: 4px 0 0; font-size: 12px; line-height: 16px; color: var(--ds-text-danger); }
 .summary { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
 .summary dt { color: var(--c-subtle); }
 .summary dd { margin: 0; }
