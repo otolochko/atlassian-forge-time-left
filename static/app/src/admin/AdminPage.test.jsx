@@ -11,10 +11,27 @@ import AdminPage from './AdminPage';
 const page = (projects, more = {}) => ({ projects, total: projects.length, isLast: true, nextStartAt: projects.length, ...more });
 const OPS = { id: '10001', key: 'OPS', name: 'Operations', enabled: false };
 const IT = { id: '10002', key: 'IT', name: 'IT Service', enabled: true };
+const SEARCH_DELAY_MS = 300;
+
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
 
 describe('AdminPage', () => {
   let container, root;
   const switchOf = (id) => container.querySelector(`#project-switch-${id}`);
+  const button = (text) => [...container.querySelectorAll('button')].find((b) => b.textContent === text);
+  // Types into the search box the way React sees it, then waits out the search debounce if asked
+  const type = async (text, { wait = true } = {}) => {
+    const input = container.querySelector('#project-search');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, text);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    if (wait) await act(async () => vi.advanceTimersByTime(SEARCH_DELAY_MS));
+  };
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -29,6 +46,7 @@ describe('AdminPage', () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -88,6 +106,46 @@ describe('AdminPage', () => {
     expect(searchProjects).toHaveBeenLastCalledWith({ query: '', startAt: 1, maxResults: 50 });
     expect(container.querySelectorAll('tbody tr')).toHaveLength(2);
     expect(container.textContent).not.toContain('Show more projects');
+  });
+
+  it('hides Show more while a newer search runs, also after typing back the listed term', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const b = deferred();
+    searchProjects
+      .mockResolvedValueOnce(page([OPS], { total: 2, isLast: false, nextStartAt: 1 }))
+      .mockImplementationOnce(() => b.promise);
+    await act(async () => root.render(<AdminPage />));
+    expect(button('Show more projects')).toBeTruthy();
+
+    await type('it');
+    expect(searchProjects).toHaveBeenLastCalledWith({ query: 'it', startAt: 0, maxResults: 50 });
+    // Back to the listed term before the search for "it" answers: the old list must not page
+    await type('', { wait: false });
+    expect(button('Show more projects')).toBeUndefined();
+    expect(container.textContent).toContain('searching…');
+
+    await act(async () => b.resolve(page([IT])));
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(switchOf(IT.id)).not.toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('drops a save error once a later listing shows the wanted state', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    writeAvailability.mockRejectedValueOnce(Object.assign(new Error('Timeout'), { status: 504 }));
+    searchProjects
+      .mockResolvedValueOnce(page([OPS]))
+      .mockResolvedValueOnce(page([{ ...OPS, enabled: true }]));
+    await act(async () => root.render(<AdminPage />));
+    await act(async () => switchOf(OPS.id).click());
+    expect(container.textContent).toContain("Couldn't save. Try again.");
+
+    // The write went through after all (or another admin turned it on): Jira now lists it as on
+    await type('op');
+    expect(switchOf(OPS.id).checked).toBe(true);
+    expect(container.textContent).not.toContain("Couldn't save");
+    expect(button('Try again')).toBeUndefined();
+    vi.useRealTimers();
   });
 
   // The Atlaskit bundle contains a Statsig client; the app must never make external requests

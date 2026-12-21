@@ -11,13 +11,15 @@ export function confirmedEnabled(project, saved) {
 }
 
 const IDLE = { busy: false, error: false };
-export const LIST_LOADING = { status: 'loading', term: '', projects: [], total: 0, isLast: true, nextStartAt: 0, more: IDLE };
+export const LIST_LOADING = { status: 'loading', term: '', projects: [], total: 0, isLast: true, nextStartAt: 0, more: IDLE, pending: false };
 
 /**
  * The admin project list. `searchPage({ query, startAt })` returns a `searchProjects` page; `onChange`
  * gets every new state. One clock orders requests and confirmed writes (`stamp()`). Each response,
  * success or failure, first checks that its search is still the latest: a newer search or Try again
  * makes every earlier first page and Show more page stale, and a stale response changes nothing.
+ * While a search is `pending`, the list on screen belongs to an older search, so Show more does nothing:
+ * it would load the next page of the old search and append it to the new one.
  */
 export function createProjectList(searchPage, onChange) {
   let clock = 0;
@@ -34,10 +36,10 @@ export function createProjectList(searchPage, onChange) {
     stamp: () => ++clock,
     search(term, { retry = false } = {}) {
       const id = (current = ++clock);
-      if (retry) set({ status: 'loading' });
+      set(retry ? { status: 'loading', pending: true } : { pending: true });
       return searchPage({ query: term, startAt: 0 }).then(
         (page) => {
-          if (id === current) set({ status: 'ready', term, projects: stamped(page.projects, id), ...paging(page), more: IDLE });
+          if (id === current) set({ status: 'ready', term, projects: stamped(page.projects, id), ...paging(page), more: IDLE, pending: false });
         },
         () => {
           if (id === current) set({ ...LIST_LOADING, status: 'error', term });
@@ -45,7 +47,7 @@ export function createProjectList(searchPage, onChange) {
       );
     },
     more() {
-      if (state.status !== 'ready' || state.isLast || state.more.busy) return Promise.resolve();
+      if (state.status !== 'ready' || state.pending || state.isLast || state.more.busy) return Promise.resolve();
       const search = current;
       const id = ++clock;
       set({ more: { busy: true, error: false } });

@@ -103,6 +103,31 @@ describe('admin list', () => {
     expect(last().isLast).toBe(false);
   });
 
+  it('Show more does nothing while a newer search runs, so pages of two searches never mix', async () => {
+    const { list, calls, last } = adminList();
+    const a = list.search('a');
+    calls[0].resolve(page([OPS], { isLast: false, nextStartAt: 1 }));
+    await a;
+
+    // Search B starts; before it answers, Show more is pressed on the list of A
+    const b = list.search('b');
+    expect(last().pending).toBe(true);
+    await list.more();
+    expect(calls).toHaveLength(2);
+
+    calls[1].resolve(page([IT], { isLast: false, nextStartAt: 1 }));
+    await b;
+    expect(last().pending).toBe(false);
+    expect(last().projects.map((p) => p.key)).toEqual(['IT']);
+
+    // Once B is shown, Show more loads the next page of B
+    const more = list.more();
+    expect(calls[2].params).toEqual({ query: 'b', startAt: 1 });
+    calls[2].resolve(page([HR]));
+    await more;
+    expect(last().projects.map((p) => p.key)).toEqual(['IT', 'HR']);
+  });
+
   it('Show more for the current search appends and reports its own failure', async () => {
     const { list, calls, last } = adminList();
     const first = list.search('');

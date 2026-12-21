@@ -50,7 +50,8 @@ export default function AdminPage() {
     save(project, enabled);
   };
 
-  const searching = list.status === 'loading' || list.term !== query.trim(); // results belong to an earlier search
+  // Results belong to an earlier search: a newer one is running, or the box differs from the listed term
+  const searching = list.status === 'loading' || list.pending || list.term !== query.trim();
   const count = list.projects.length;
 
   return (
@@ -121,7 +122,8 @@ export default function AdminPage() {
                       <span aria-live="polite" className="muted">
                         {row?.saving ? (row.target ? 'Turning on…' : 'Turning off…') : row?.done && row.target === on ? (row.target ? 'Turned on' : 'Turned off') : ''}
                       </span>
-                      {row?.error && (
+                      {/* A later listing that already shows the wanted state makes the error stale */}
+                      {row?.error && row.target !== on && (
                         <span className="text-danger" role="alert">
                           {row.error} <button type="button" className="link" onClick={() => retrySave(p, row.target)}>Try again</button>
                         </span>
