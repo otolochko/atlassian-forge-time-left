@@ -8,7 +8,6 @@ import { JiraError } from './jira';
 
 const valid = () => ({
   version: 1,
-  enabled: true,
   deadlineFieldId: 'customfield_10234',
   startFieldId: null,
   warning: { type: 'hours', value: 4 },
@@ -22,6 +21,11 @@ describe('validateConfig', () => {
     expect(validateConfig(valid())).toEqual({ ok: true, config: valid() });
   });
 
+  it('ignores and drops the enabled flag of older configs', () => {
+    expect(validateConfig({ ...valid(), enabled: true })).toEqual({ ok: true, config: valid() });
+    expect(validateConfig({ ...valid(), enabled: 'yes' })).toEqual({ ok: true, config: valid() });
+  });
+
   it('accepts an optional IANA time zone and rejects an unknown one', () => {
     expect(validateConfig({ ...valid(), timeZone: 'Europe/Kyiv' })).toEqual({ ok: true, config: { ...valid(), timeZone: 'Europe/Kyiv' } });
     expect(validateConfig({ ...valid(), timeZone: null }).config).toEqual(valid());
@@ -33,7 +37,6 @@ describe('validateConfig', () => {
   it('rejects missing or malformed values', () => {
     expect(validateConfig(null).ok).toBe(false);
     expect(validateConfig({ ...valid(), version: 2 }).ok).toBe(false);
-    expect(validateConfig({ ...valid(), enabled: 'true' }).ok).toBe(false);
     expect(validateConfig({ ...valid(), deadlineFieldId: '' }).ok).toBe(false);
     expect(validateConfig({ ...valid(), startFieldId: 5 }).ok).toBe(false);
     expect(validateConfig({ ...valid(), pauseStatusIds: [1] }).ok).toBe(false);

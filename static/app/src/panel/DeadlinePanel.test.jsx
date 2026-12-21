@@ -4,11 +4,13 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@forge/bridge', () => ({ events: { on: vi.fn() } }));
+vi.mock('../lib/availability', () => ({ readAvailability: vi.fn() }));
 vi.mock('../lib/config', () => ({ NO_START: 'none', readConfig: vi.fn() }));
 vi.mock('../lib/jira', () => ({ jiraGet: vi.fn() }));
 vi.mock('./useTicker', () => ({ useTicker: () => Date.UTC(2026, 9, 7) }));
 
 import { events } from '@forge/bridge';
+import { readAvailability } from '../lib/availability';
 import { readConfig } from '../lib/config';
 import { jiraGet } from '../lib/jira';
 import DeadlinePanel from './DeadlinePanel';
@@ -42,8 +44,8 @@ describe('DeadlinePanel refresh', () => {
     vi.resetAllMocks();
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 9, 7));
+    readAvailability.mockResolvedValue(true);
     readConfig.mockResolvedValue({
-      enabled: true,
       deadlineFieldId: 'duedate',
       startFieldId: null,
       warning: { type: 'hours', value: 4 },
@@ -102,6 +104,31 @@ describe('DeadlinePanel refresh', () => {
     expect(container.textContent).toContain('Overdue');
     expect(container.textContent).not.toContain('effective');
     expect(container.querySelector('.countdown').title).toBe('From "Deadline" · deadline Oct 1, 23:59 (UTC)');
+  });
+
+  it('shows that the app is turned off and loads no issue when the project is off', async () => {
+    readAvailability.mockResolvedValue(false);
+    await act(async () => root.render(<DeadlinePanel context={context} />));
+
+    expect(readAvailability).toHaveBeenCalledWith('10000');
+    expect(container.textContent).toBe('Time left is turned off for this project.');
+    expect(jiraGet).not.toHaveBeenCalled();
+  });
+
+  it('shows not configured when the project is on but has no saved settings', async () => {
+    readConfig.mockResolvedValue(null);
+    await act(async () => root.render(<DeadlinePanel context={context} />));
+
+    expect(container.textContent).toBe('Time left is not configured for this project.');
+    expect(jiraGet).not.toHaveBeenCalled();
+  });
+
+  it('shows an error, not "off", when availability cannot be read', async () => {
+    readAvailability.mockRejectedValue(new Error('network'));
+    await act(async () => root.render(<DeadlinePanel context={context} />));
+
+    expect(container.textContent).toContain('Could not load the countdown');
+    expect(jiraGet).not.toHaveBeenCalled();
   });
 
   it('accepts the latest success after an earlier error', async () => {

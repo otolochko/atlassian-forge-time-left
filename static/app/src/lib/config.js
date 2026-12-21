@@ -26,7 +26,7 @@ const isFieldId = (v) => typeof v === 'string' && v.length > 0;
 export function validateConfig(value) {
   if (!value || typeof value !== 'object') return { ok: false, error: 'Config is missing.' };
   if (value.version !== 1) return { ok: false, error: 'Unsupported config version.' };
-  if (typeof value.enabled !== 'boolean') return { ok: false, error: 'Invalid "enabled".' };
+  // Older configs also carry `enabled`; it is ignored and dropped on the next save (see availability.js)
   if (!isFieldId(value.deadlineFieldId)) return { ok: false, error: 'Deadline field is required.' };
   if (value.startFieldId !== null && !isFieldId(value.startFieldId)) {
     return { ok: false, error: 'Invalid start field.' };
@@ -63,7 +63,6 @@ export function validateConfig(value) {
     ok: true,
     config: {
       version: 1,
-      enabled: value.enabled,
       deadlineFieldId: value.deadlineFieldId,
       startFieldId: value.startFieldId,
       warning: { type: w.type, value: w.value },

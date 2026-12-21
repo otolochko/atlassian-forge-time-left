@@ -4,13 +4,13 @@ import Checkbox from '@atlaskit/checkbox';
 import SectionMessage from '@atlaskit/section-message';
 import Select from '@atlaskit/select';
 import Textfield from '@atlaskit/textfield';
-import Toggle from '@atlaskit/toggle';
+import { APP_NAME } from '../appInfo';
+import { readAvailability } from '../lib/availability';
 import { NO_START, readConfig, validateConfig, writeConfig } from '../lib/config';
 import { JiraError, jiraGet } from '../lib/jira';
 
 const DEFAULTS = {
   version: 1,
-  enabled: false,
   deadlineFieldId: '',
   startFieldId: null,
   warning: { type: 'hours', value: 4 },
@@ -59,8 +59,6 @@ function Summary({ config, options }) {
   const w = config.warning;
   return (
     <dl className="summary">
-      <dt>Status</dt>
-      <dd>{config.enabled ? 'Enabled' : 'Disabled'}</dd>
       <dt>Deadline field</dt>
       <dd>{fieldName(config.deadlineFieldId)}</dd>
       <dt>Clock starts</dt>
@@ -83,6 +81,7 @@ const THRESHOLD_UNITS = [
 export default function ProjectSettings({ context }) {
   const { project } = context.extension;
   const { id: projectId, key: projectKey } = project;
+  const [available, setAvailable] = useState(null);
   const [options, setOptions] = useState(null);
   const [saved, setSaved] = useState(null);
   const [form, setForm] = useState(DEFAULTS);
@@ -90,8 +89,9 @@ export default function ProjectSettings({ context }) {
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
-    Promise.all([loadOptions(projectKey), readConfig(projectId)])
-      .then(([opts, config]) => {
+    Promise.all([loadOptions(projectKey), readConfig(projectId), readAvailability(projectId)])
+      .then(([opts, config, on]) => {
+        setAvailable(on);
         setOptions(opts);
         setSaved(config);
         if (config) setForm(config);
@@ -103,6 +103,17 @@ export default function ProjectSettings({ context }) {
     return <SectionMessage appearance="error">Could not load the settings. Try reloading the page.</SectionMessage>;
   }
   if (!options) return <p className="muted">Loading…</p>;
+  // The display condition hides this page for projects that are off; this also covers a stale page or a direct link
+  if (!available) {
+    return (
+      <div className="settings">
+        <h2>{APP_NAME}</h2>
+        <SectionMessage appearance="information" title={`${APP_NAME} is turned off for this project`}>
+          A Jira administrator can turn it on in Jira settings, under Apps, {APP_NAME}.
+        </SectionMessage>
+      </div>
+    );
+  }
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const toggleStatus = (id) =>
@@ -146,12 +157,7 @@ export default function ProjectSettings({ context }) {
 
   return (
     <form className="settings" onSubmit={save}>
-      <h2>Time left</h2>
-
-      <div className="field">
-        <label htmlFor="dc-enabled" className="field-label">Enabled</label>
-        <Toggle id="dc-enabled" isChecked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
-      </div>
+      <h2>{APP_NAME}</h2>
 
       <div className="field">
         <label htmlFor="dc-deadline" className="field-label">Deadline field</label>

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { events } from '@forge/bridge';
 import Lozenge from '@atlaskit/lozenge';
 import SectionMessage from '@atlaskit/section-message';
+import { APP_NAME } from '../appInfo';
+import { readAvailability } from '../lib/availability';
 import { computeClock, parseJiraDate, resolveDateField } from '../lib/clock';
 import { NO_START, readConfig } from '../lib/config';
 import { formatCountdown, formatDateTime, formatSpan } from '../lib/format';
@@ -26,8 +28,10 @@ class PanelError extends Error {}
 
 async function load(context) {
   const { issue, project } = context.extension;
-  const config = await readConfig(project.id);
-  if (!config || !config.enabled) return { config: null };
+  // The display conditions already hide the panel; this also covers a project turned off while the issue is open
+  const [available, config] = await Promise.all([readAvailability(project.id), readConfig(project.id)]);
+  if (!available) return { config: null, off: true };
+  if (!config) return { config: null };
 
   const fieldIds = [config.deadlineFieldId, config.startFieldId].filter((id) => id && id !== NO_START);
   const fields = ['status', 'created', 'resolutiondate', 'statuscategorychangedate', ...fieldIds];
@@ -130,7 +134,7 @@ export default function DeadlinePanel({ context }) {
   } else if (!data) {
     body = <p className="muted">Loading…</p>;
   } else if (!data.config) {
-    body = <p className="muted">Time left is not configured for this project.</p>;
+    body = <p className="muted">{APP_NAME} is {data.off ? 'turned off' : 'not configured'} for this project.</p>;
   } else {
     const fmt = (ms) => formatDateTime(ms, { locale: context.locale, timeZone: context.timezone });
     const clock = computeClock({
