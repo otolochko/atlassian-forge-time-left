@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { appendPage, confirmedEnabled, createProjectList, saveError } from './adminRows';
+import { appendPage, clearConfirmedErrors, confirmedEnabled, createProjectList, rowError, saveError } from './adminRows';
 
 const OPS = { id: '10001', key: 'OPS', name: 'Operations' };
 const IT = { id: '10002', key: 'IT', name: 'IT Service' };
@@ -36,6 +36,27 @@ describe('admin rows', () => {
     // Another admin turned it off later; a search started after the write (3) shows Jira's value
     expect(confirmedEnabled(listed(false, 3), { [OPS.id]: { enabled: true, at: 2 } })).toBe(false);
     expect(confirmedEnabled(listed(true, 3), { [OPS.id]: { enabled: false, at: 2 } })).toBe(true);
+  });
+
+  it('a confirmed save error stays gone when someone turns the project off again (false, true, false)', () => {
+    const listed = (enabled, fetchedAt) => [{ ...OPS, enabled, fetchedAt }, { ...IT, enabled: false, fetchedAt }];
+    // 1. Turning it on failed while Jira still lists the project as off
+    let rows = { [OPS.id]: { saving: false, error: "Couldn't save. Try again.", target: true } };
+    rows = clearConfirmedErrors(rows, listed(false, 1), {});
+    expect(rowError(rows[OPS.id], false)).toBe("Couldn't save. Try again.");
+    // 2. A later search lists it as on: the error is cleared, not just hidden
+    rows = clearConfirmedErrors(rows, listed(true, 2), {});
+    expect(rows[OPS.id].error).toBe('');
+    // 3. Another admin turns it off; the next search lists it as off and no old error comes back
+    rows = clearConfirmedErrors(rows, listed(false, 3), {});
+    expect(rowError(rows[OPS.id], false)).toBe('');
+  });
+
+  it('keeps the same rows object when nothing is confirmed, so the page does not re-render in a loop', () => {
+    const rows = { [OPS.id]: { saving: false, error: 'x', target: true }, [IT.id]: { saving: true, error: '', target: true } };
+    expect(clearConfirmedErrors(rows, [{ ...OPS, enabled: false, fetchedAt: 1 }], {})).toBe(rows);
+    const empty = {};
+    expect(clearConfirmedErrors(empty, [{ ...OPS, enabled: true, fetchedAt: 1 }], {})).toBe(empty);
   });
 
   it('appended pages skip projects already listed', () => {
